@@ -14,7 +14,7 @@
 
 /* global app _ */
 window.L.Map.mergeOptions({
-	welcome: true
+	welcome: false
 });
 
 window.L.Map.Welcome = window.L.Handler.extend({

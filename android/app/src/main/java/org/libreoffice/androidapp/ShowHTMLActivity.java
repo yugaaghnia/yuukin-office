@@ -39,7 +39,32 @@ public class ShowHTMLActivity extends AppCompatActivity {
         setContentView(R.layout.activity_show_html);
 
         WebView mWebView = findViewById(R.id.browser);
-        mWebView.setWebViewClient(new WebViewClient());
+        WebSettings settings = mWebView.getSettings();
+        settings.setBlockNetworkLoads(true);
+        settings.setBlockNetworkImage(true);
+        mWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                if (request != null && request.getUrl() != null) {
+                    String scheme = request.getUrl().getScheme();
+                    if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                        return true;
+                    }
+                }
+                return super.shouldOverrideUrlLoading(view, request);
+            }
+
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest request) {
+                if (request != null && request.getUrl() != null) {
+                    String scheme = request.getUrl().getScheme();
+                    if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                        return new android.webkit.WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", null, new java.io.ByteArrayInputStream(new byte[0]));
+                    }
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+        });
         mWebView.loadUrl("file:///android_asset/" + getIntent().getStringExtra("path"));
 
         Toolbar toolbar = (Toolbar)findViewById(R.id.toolbar);

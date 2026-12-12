@@ -52,74 +52,13 @@ public class RateAppController {
         }
     }
 
-    /** Ask the user for rating from time to time (unless they've already rated, or it is not time yet. */
+    /** Disabled for YuukinOffice offline private build. */
     public void askUserForRating() {
-        if (!shouldAsk())
-            return;
-
-        final View rateAppLayout = mActivity.getLayoutInflater().inflate(R.layout.rate_app_layout, null);
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(mActivity);
-        builder.setView(rateAppLayout)
-                .setTitle(String.format(mActivity.getString(R.string.rate_our_app_title), mActivity.getString(R.string.app_name)))
-                .setPositiveButton(R.string.rate_now, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        // start google play activity for rating
-                        openInGooglePlay();
-                    }
-                })
-                .setNegativeButton(R.string.later, null);
-
-        final AlertDialog alertDialog = builder.create();
-
-        RatingBar ratingBar = rateAppLayout.findViewById(R.id.ratingBar);
-        ratingBar.setOnTouchListener(new View.OnTouchListener() {
-            @Override
-            public boolean onTouch(View v, MotionEvent event) {
-                if (event.getAction() == MotionEvent.ACTION_UP) {
-                    // start google play activity for rating
-                    openInGooglePlay();
-                    alertDialog.dismiss();
-                }
-                return true;
-            }
-        });
-        alertDialog.show();
+        // Rate Us / Google Play prompts are permanently disabled.
     }
 
-    /**
-     * The counter is incremented once in each day when a document is opened successfully
-     * If the counter is 4 (meaning it's the 5th day, starting from 0), return true unless the user is already rated
-     * When the dialog is dismissed, ask again in another 5 days
-     */
     private boolean shouldAsk() {
-        // don't ask if the user has already rated
-        if (mActivity.getPrefs().getBoolean(RATE_ALREADY_RATED_KEY, false))
-            return false;
-
-        final int COUNT_BETWEEN_RATINGS = 5;
-
-        SimpleDateFormat dateFormat = new SimpleDateFormat("yyyyMMdd", Locale.US);
-        Date today = new Date();
-        long lastDate = mActivity.getPrefs().getLong(RateAppController.RATE_COUNTER_LAST_UPDATE_KEY, 0);
-
-        // don't ask if we have already asked and/or increased the countar today
-        if (dateFormat.format(today).equals(dateFormat.format(lastDate)))
-            return false;
-
-        boolean ret = false;
-        int counter = mActivity.getPrefs().getInt(RATE_ASK_COUNTER_KEY, 0);
-        if (counter == COUNT_BETWEEN_RATINGS - 1)
-            ret = true;
-
-        // update the counter and date
-        mActivity.getPrefs().edit()
-            .putInt(RATE_ASK_COUNTER_KEY, (counter + 1) % COUNT_BETWEEN_RATINGS)
-            .putLong(RATE_COUNTER_LAST_UPDATE_KEY, today.getTime())
-            .apply();
-
-        return ret;
+        return false;
     }
 }
 

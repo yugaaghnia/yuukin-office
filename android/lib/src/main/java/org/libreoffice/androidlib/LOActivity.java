@@ -371,10 +371,8 @@ public class LOActivity extends AppCompatActivity {
 
         setContentView(R.layout.lolib_activity_main);
         mProgressDialog = new ProgressDialog(this);
-        if (BuildConfig.GOOGLE_PLAY_ENABLED)
-            this.rateAppController = new RateAppController(this);
-        else
-            this.rateAppController = null;
+        // Rate Us prompts are permanently disabled in YuukinOffice
+        this.rateAppController = null;
         this.mActivity = this;
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -564,6 +562,8 @@ public class LOActivity extends AppCompatActivity {
 
             WebSettings webSettings = mWebView.getSettings();
             webSettings.setJavaScriptEnabled(true);
+            webSettings.setBlockNetworkLoads(true);
+            webSettings.setBlockNetworkImage(true);
             mWebView.addJavascriptInterface(this, "COOLMessageHandler");
 
             webSettings.setDomStorageEnabled(true);

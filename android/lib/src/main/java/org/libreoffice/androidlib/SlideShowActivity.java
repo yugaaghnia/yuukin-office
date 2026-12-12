@@ -57,6 +57,31 @@ public class SlideShowActivity extends AppCompatActivity {
         slideShowWebViewSettings.setSupportZoom(true);
         slideShowWebViewSettings.setBuiltInZoomControls(true);
         slideShowWebViewSettings.setAllowFileAccess(true);
+        slideShowWebViewSettings.setBlockNetworkLoads(true);
+        slideShowWebViewSettings.setBlockNetworkImage(true);
+        slideShowWebView.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(android.webkit.WebView view, android.webkit.WebResourceRequest request) {
+                if (request != null && request.getUrl() != null) {
+                    String scheme = request.getUrl().getScheme();
+                    if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                        return true;
+                    }
+                }
+                return super.shouldOverrideUrlLoading(view, request);
+            }
+
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView view, android.webkit.WebResourceRequest request) {
+                if (request != null && request.getUrl() != null) {
+                    String scheme = request.getUrl().getScheme();
+                    if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                        return new android.webkit.WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", null, new java.io.ByteArrayInputStream(new byte[0]));
+                    }
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+        });
         slideShowWebView.loadUrl(slidesSvgUri);
     }
 

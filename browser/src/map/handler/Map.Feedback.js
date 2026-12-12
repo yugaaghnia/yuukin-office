@@ -15,21 +15,14 @@
 /* global _ */
 
 window.L.Map.mergeOptions({
-	feedback: !window.ThisIsAMobileApp,
+	feedback: false,
 	feedbackTimeout: 30000
 });
 
 window.L.Map.Feedback = window.L.Handler.extend({
 
 	addHooks: function () {
-		this.initialized = false;
-
-		if (this._map.wopi)
-			this._map.on('updateviewslist', this.onUpdateList, this);
-		else
-			this._map.on('docloaded', this.onDocLoaded, this);
-
-		window.L.DomEvent.on(window, 'message', this.onMessage, this);
+		this.initialized = true;
 	},
 
 	removeHooks: function () {

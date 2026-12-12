@@ -37,14 +37,11 @@ public class AboutDialogFragment extends DialogFragment {
         @SuppressLint("InflateParams") //suppressed because the view will be placed in a dialog
         View messageView = getActivity().getLayoutInflater().inflate(R.layout.about, null, false);
 
-        // When linking text, force to always use default color. This works
-        // around a pressed color state bug.
+        // Hide external info URL for offline private build
         TextView textView = messageView.findViewById(R.id.about_credits);
-        int defaultColor = textView.getTextColors().getDefaultColor();
-        textView.setTextColor(defaultColor);
-        textView.setText(getResources().getString(R.string.info_url));
+        textView.setVisibility(View.GONE);
 
-        // Take care of placeholders in the version text view.
+        // Display plain offline version info without external Collabora links
         TextView versionView = messageView.findViewById(R.id.about_version);
         try
         {
@@ -54,12 +51,8 @@ public class AboutDialogFragment extends DialogFragment {
 
             if (!versionHash.isEmpty() && !versionName.isEmpty())
             {
-                String version = String.format(versionView.getText().toString().replace("\n", "<br/>"),
-                        versionName, "<a href=\"https://github.com/CollaboraOnline/online/commits/" + versionHash + "\">" + versionHash + "</a>");
-                @SuppressWarnings("deprecation") // since 24 with additional option parameter
-                Spanned versionString = Html.fromHtml(version);
-                versionView.setText(versionString);
-                versionView.setMovementMethod(LinkMovementMethod.getInstance());
+                String version = String.format(versionView.getText().toString(), versionName, versionHash);
+                versionView.setText(version);
             }
             else
                 throw new PackageManager.NameNotFoundException();

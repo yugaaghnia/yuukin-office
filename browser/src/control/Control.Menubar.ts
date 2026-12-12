@@ -2790,16 +2790,15 @@ class Menubar extends window.L.Control {
 		} else if (id === 'duplicatepage') {
 			this._map.duplicatePage();
 		} else if (id === 'about') {
-			this._map.showLOAboutDialog();
+			// Disabled for YuukinOffice offline private build
 		} else if (id === 'latestupdates' && this._map.welcome) {
-			if (window.mode.isCODesktop()) this._map.welcome.showWelcomeSlideshow();
-			else this._map.welcome.showWelcomeDialog();
+			// Disabled for YuukinOffice offline private build
 		} else if (id === 'feedback' && this._map.feedback) {
-			this._map.feedback.showFeedbackDialog();
+			// Disabled for YuukinOffice offline private build
 		} else if (id === 'report-an-issue') {
-			window.open('https://github.com/CollaboraOnline/online/issues', '_blank', 'noopener');
+			// Disabled for YuukinOffice offline private build
 		} else if (id === 'forum') {
-			window.open('https://forum.collaboraonline.com', '_blank', 'noopener');
+			// Disabled for YuukinOffice offline private build
 		} else if (id === 'inserthyperlink') {
 			app.dispatcher.dispatch('hyperlinkdialog');
 		} else if (id === 'keyboard-shortcuts' || id === 'online-help') {
@@ -2970,6 +2969,16 @@ class Menubar extends window.L.Control {
 			return false;
 		}
 		if (window.ThisIsTheiOSApp && menuItem.iosapp === false) {
+			return false;
+		}
+		if (window.ThisIsTheAndroidApp && (
+			menuItem.id === 'about' ||
+			menuItem.id === 'latestupdates' ||
+			menuItem.id === 'feedback' ||
+			menuItem.id === 'report-an-issue' ||
+			menuItem.id === 'forum' ||
+			menuItem.id === 'online-help' ||
+			menuItem.id === 'serveraudit')) {
 			return false;
 		}
 		if (menuItem.id === 'about' && (window.L.DomUtil.get('about-dialog') === null)) {

@@ -64,10 +64,34 @@ public class COWebViewClient extends WebViewClient {
         return response(code, reasonPhrase, data, 0);
     }
 
+    private static boolean isBlockedNetworkScheme(@Nullable String scheme) {
+        if (scheme == null) {
+            return false;
+        }
+        String lower = scheme.toLowerCase(java.util.Locale.ROOT);
+        return lower.equals("http")
+                || lower.equals("https")
+                || lower.equals("ws")
+                || lower.equals("wss")
+                || lower.equals("ftp");
+    }
+
+    @Override
+    public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+        if (request != null && request.getUrl() != null && isBlockedNetworkScheme(request.getUrl().getScheme())) {
+            return true;
+        }
+        return super.shouldOverrideUrlLoading(view, request);
+    }
+
     @Nullable
     @Override
     public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-        if (!Objects.equals(request.getUrl().getScheme(), "cool")) {
+        String scheme = request != null && request.getUrl() != null ? request.getUrl().getScheme() : null;
+        if (isBlockedNetworkScheme(scheme)) {
+            return response(403, "Forbidden");
+        }
+        if (!Objects.equals(scheme, "cool")) {
             return super.shouldInterceptRequest(view, request);
         }
 

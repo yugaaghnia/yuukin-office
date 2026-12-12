@@ -120,13 +120,18 @@ jobs:
           rm -f /tmp/engine-arm64-cache.tar.zst
           ls -lh engine/android/jniLibs/arm64-v8a/liblo-native-code.so
 
-      - name: Configure Collabora/YuukinOffice Android App
+      - name: Configure YuukinOffice Android App
         run: |
           ./autogen.sh
           ./configure \
             --enable-androidapp \
             --with-lo-builddir="${GITHUB_WORKSPACE}/engine" \
             --with-android-abi=arm64-v8a \
+            --with-app-package-name="com.yuukin.office" \
+            --with-app-name="YuukinOffice" \
+            --with-vendor="Yuukin" \
+            --with-info-url="" \
+            --disable-branding \
             --enable-silent-rules
 
       - name: Build Browser JS Bundle & Prepare Native Glue
