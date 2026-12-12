@@ -106,19 +106,32 @@ jobs:
             zstd
 
       - name: Setup JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Install Android SDK Platforms & NDK ${{ env.ANDROID_NDK_VERSION }}
         run: |
+          mkdir -p "${CCACHE_DIR}" "${GITHUB_WORKSPACE}/engine/external/tarballs"
           SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
           yes | "${SDKMANAGER}" --licenses >/dev/null || true
+
+          AVAIL=$("${SDKMANAGER}" --list 2>/dev/null | awk '{print $1}')
+          PLATFORM_PKG=$(echo "${AVAIL}" | grep -E '^platforms;android-37(\.0)?$' | tail -n1 || true)
+          if [ -z "${PLATFORM_PKG}" ]; then
+            PLATFORM_PKG=$(echo "${AVAIL}" | grep -E '^platforms;android-[0-9]+(\.[0-9]+)?$' | sort -V | tail -n1)
+          fi
+          BUILD_TOOLS_PKG=$(echo "${AVAIL}" | grep -E '^build-tools;37\.' | sort -V | tail -n1 || true)
+          if [ -z "${BUILD_TOOLS_PKG}" ]; then
+            BUILD_TOOLS_PKG=$(echo "${AVAIL}" | grep -E '^build-tools;[0-9]+\.' | sort -V | tail -n1)
+          fi
+
+          echo "Installing SDK packages: platform-tools, ${PLATFORM_PKG}, ${BUILD_TOOLS_PKG}, ndk;${ANDROID_NDK_VERSION}"
           "${SDKMANAGER}" --install \
             "platform-tools" \
-            "platforms;android-${ANDROID_COMPILE_SDK}" \
-            "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" \
+            "${PLATFORM_PKG}" \
+            "${BUILD_TOOLS_PKG}" \
             "ndk;${ANDROID_NDK_VERSION}"
           echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}" >> "${GITHUB_ENV}"
           ls -la "${ANDROID_SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}"
