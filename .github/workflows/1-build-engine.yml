@@ -54,9 +54,11 @@ jobs:
           echo "=== Disk usage AFTER cleanup ==="
           df -h
 
-      - name: Full Repository Checkout (including engine/)
+      - name: Checkout Upstream Monorepo (co-26.04, full engine/)
         uses: actions/checkout@v4
         with:
+          repository: CollaboraOnline/online.mirror
+          ref: distro/collabora/co-26.04
           fetch-depth: 1
           submodules: recursive
 
@@ -287,14 +289,16 @@ jobs:
           NDK: ${ANDROID_NDK_VERSION}
           Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
-          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+          if gh release view "${RELEASE_TAG}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release upload "${RELEASE_TAG}" \
+              -R "${GITHUB_REPOSITORY}" \
               engine-arm64-cache.tar.zst \
               engine-arm64-cache.tar.zst.sha256 \
               --clobber
-            gh release edit "${RELEASE_TAG}" --notes "${NOTES}"
+            gh release edit "${RELEASE_TAG}" -R "${GITHUB_REPOSITORY}" --notes "${NOTES}"
           else
             gh release create "${RELEASE_TAG}" \
+              -R "${GITHUB_REPOSITORY}" \
               engine-arm64-cache.tar.zst \
               engine-arm64-cache.tar.zst.sha256 \
               --title "Engine Cache (${RELEASE_TAG} - arm64-v8a)" \
