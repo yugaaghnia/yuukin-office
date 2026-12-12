@@ -286,3 +286,8 @@ qt/translations/*.qm
 !engine/**
 /engine/translations
 /engine/tmp/
+
+# Local release signing keystores and downloaded APK artifacts (never commit!)
+*.jks
+*.keystore
+/dist/

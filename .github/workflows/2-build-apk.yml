@@ -9,11 +9,15 @@ on:
         options:
           - debug
           - release
-        default: "debug"
+        default: "release"
       engine_tag:
         description: "GitHub Release tag containing engine-arm64-cache.tar.zst"
         type: string
         default: "engine-cache-v1"
+      release_tag:
+        description: "GitHub Release tag to publish signed release APK"
+        type: string
+        default: "v1.0.0"
   push:
     branches:
       - main
@@ -23,7 +27,7 @@ on:
       - ".github/workflows/2-build-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -31,6 +35,7 @@ env:
   ANDROID_NDK_VERSION: "29.0.14206865"
   ENGINE_TAG: ${{ inputs.engine_tag || 'engine-cache-v1' }}
   BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
+  RELEASE_TAG: ${{ inputs.release_tag || 'v1.0.0' }}
 
 jobs:
   build-apk:
@@ -107,6 +112,9 @@ jobs:
             "ndk;${ANDROID_NDK_VERSION}" \
             ${CMAKE_PKG:+"${CMAKE_PKG}"}
 
+          BT_DIR=$(find "${ANDROID_SDK_ROOT}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n1)
+          echo "ANDROID_BUILD_TOOLS_DIR=${BT_DIR}" >> "${GITHUB_ENV}"
+
       - name: Download and Extract Prebuilt Engine (${{ env.ENGINE_TAG }})
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -138,8 +146,25 @@ jobs:
         run: |
           make -j"$(nproc)"
 
+      - name: Decode Release Signing Keystore
+        if: env.BUILD_TYPE == 'release'
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -z "${SIGNING_KEYSTORE_B64}" ]; then
+            echo "::error::SIGNING_KEYSTORE_B64 secret is missing!"
+            exit 1
+          fi
+          echo "${SIGNING_KEYSTORE_B64}" | base64 -d > /tmp/yuukin-release.jks
+          chmod 600 /tmp/yuukin-release.jks
+          echo "SIGNING_KEYSTORE_PATH=/tmp/yuukin-release.jks" >> "${GITHUB_ENV}"
+
       - name: Assemble Android APK (${{ env.BUILD_TYPE }})
         working-directory: android
+        env:
+          SIGNING_STORE_PASS: ${{ secrets.SIGNING_STORE_PASS }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASS: ${{ secrets.SIGNING_KEY_PASS }}
         run: |
           chmod +x gradlew
           if [ "${BUILD_TYPE}" = "release" ]; then
@@ -148,10 +173,25 @@ jobs:
             ./gradlew assembleDebug --no-daemon --stacktrace
           fi
 
-      - name: Collect and Verify Built APKs
+      - name: Clean Up Temporary Signing Keystore
+        if: always()
+        run: rm -f /tmp/yuukin-release.jks
+
+      - name: Collect, Rename, and Verify Built APKs
         run: |
           mkdir -p dist
-          find android/build/app/outputs/apk -type f -name '*.apk' -exec cp -v {} dist/ \;
+          if [ "${BUILD_TYPE}" = "release" ]; then
+            RAW_APK=$(find android/build/app/outputs/apk/release -type f -name '*.apk' | head -n1)
+            if [ -z "${RAW_APK}" ]; then
+              echo "::error::No release APK found!"
+              exit 1
+            fi
+            cp -v "${RAW_APK}" "dist/YuukinOffice-v1.0-arm64-release.apk"
+            "${ANDROID_BUILD_TOOLS_DIR}/apksigner" verify --print-certs "dist/YuukinOffice-v1.0-arm64-release.apk"
+            sha256sum "dist/YuukinOffice-v1.0-arm64-release.apk" | tee "dist/YuukinOffice-v1.0-arm64-release.apk.sha256"
+          else
+            find android/build/app/outputs/apk/debug -type f -name '*.apk' -exec cp -v {} dist/ \;
+          fi
           ls -lh dist/
 
       - name: Upload APK Artifact
@@ -159,4 +199,36 @@ jobs:
         with:
           name: yuukin-office-arm64-${{ env.BUILD_TYPE }}-apk
           path: dist/*.apk
-          retention-days: 14
+          retention-days: 30
+
+      - name: Publish Signed Release APK to GitHub Releases (${{ env.RELEASE_TAG }})
+        if: env.BUILD_TYPE == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES="YuukinOffice v1.0.0 — Private, Offline-Only Android Office Suite (arm64-v8a).
+
+          - Application ID: \`com.yuukin.office\`
+          - Strict Offline Privacy: No \`INTERNET\` permission, WebView network isolation enabled, zero telemetry/upsell/cloud menus.
+          - Material 3 Home Hub with Auto Dark Mode, Instant Search, Filter Chips (Semua, Word, Excel, PPT, PDF), and Favorites.
+          - Fast-PDF Router powered by native Android \`PdfRenderer\` with pinch-to-zoom, fast-scroll, and one-tap **Edit PDF** handoff to LibreOfficeKit.
+          - Optimized Release Build: R8 minification, resource shrinking, compressed stripped \`arm64-v8a\` native libraries, digitally signed.
+
+          Commit: ${GITHUB_SHA}
+          Build Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          if gh release view "${RELEASE_TAG}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" \
+              -R "${GITHUB_REPOSITORY}" \
+              dist/YuukinOffice-v1.0-arm64-release.apk \
+              dist/YuukinOffice-v1.0-arm64-release.apk.sha256 \
+              --clobber
+            gh release edit "${RELEASE_TAG}" -R "${GITHUB_REPOSITORY}" --notes "${NOTES}"
+          else
+            gh release create "${RELEASE_TAG}" \
+              -R "${GITHUB_REPOSITORY}" \
+              dist/YuukinOffice-v1.0-arm64-release.apk \
+              dist/YuukinOffice-v1.0-arm64-release.apk.sha256 \
+              --title "YuukinOffice ${RELEASE_TAG}" \
+              --notes "${NOTES}"
+          fi
