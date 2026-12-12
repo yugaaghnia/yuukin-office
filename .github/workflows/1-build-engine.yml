@@ -170,14 +170,9 @@ jobs:
           --disable-symbols
           --disable-lto
           --disable-dependency-tracking
-          --disable-online-update
-          --disable-breakpad
-          --disable-crashdump
           --without-junit
-          --without-doxygen
           --without-help
           --without-myspell-dicts
-          --enable-release-build
           --with-parallelism=$(nproc)
           EOF
 
