@@ -48,8 +48,111 @@
             <LinearLayout
                 android:id="@+id/recent_files_content"
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:orientation="vertical">
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="96dp">
+
+                <!-- Material 3 Instant Search Bar -->
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/search_documents_layout"
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginTop="12dp"
+                    android:hint="@string/search_documents_hint"
+                    app:boxCornerRadiusTopStart="24dp"
+                    app:boxCornerRadiusTopEnd="24dp"
+                    app:boxCornerRadiusBottomStart="24dp"
+                    app:boxCornerRadiusBottomEnd="24dp"
+                    app:endIconMode="clear_text">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/search_documents_input"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionSearch"
+                        android:inputType="text"
+                        android:maxLines="1" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <!-- Material 3 Filter Chips: Semua, Word, Excel, PPT, PDF -->
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:scrollbars="none"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="4dp"
+                    android:clipToPadding="false">
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chip_group_filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:singleSelection="true"
+                        app:selectionRequired="true"
+                        app:singleLine="true">
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_filter_all"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checked="true"
+                            android:text="@string/chip_filter_all" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_filter_word"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/chip_filter_word" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_filter_excel"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/chip_filter_excel" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_filter_ppt"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/chip_filter_ppt" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chip_filter_pdf"
+                            style="@style/Widget.Material3.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/chip_filter_pdf" />
+                    </com.google.android.material.chip.ChipGroup>
+                </HorizontalScrollView>
+
+                <!-- Material 3 Tabs: Terakhir Dibuka & Favorit (Pinned) -->
+                <com.google.android.material.tabs.TabLayout
+                    android:id="@+id/home_tab_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    app:tabMode="fixed"
+                    app:tabGravity="fill">
+
+                    <com.google.android.material.tabs.TabItem
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/tab_recent" />
+
+                    <com.google.android.material.tabs.TabItem
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/tab_favorites" />
+                </com.google.android.material.tabs.TabLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -58,21 +161,20 @@
 
                     <TextView
                         android:id="@+id/header_recents"
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:gravity="center_vertical"
                         android:padding="16dp"
-                        android:text="@string/title_recents"
+                        android:text="@string/tab_recent"
                         android:textSize="14sp"
                         android:textStyle="bold" />
 
                     <ImageView
                         android:id="@+id/recent_list_or_grid"
-                        android:layout_width="96dp"
+                        android:layout_width="56dp"
                         android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        app:tint="?android:attr/colorControlNormal"
+                        app:tint="?attr/colorOnSurfaceVariant"
                         android:scaleType="centerInside"
                         app:srcCompat="@drawable/ic_list_black_24dp" />
                 </LinearLayout>

@@ -57,8 +57,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.navigation.NavigationView;
+import com.google.android.material.tabs.TabLayout;
+import com.google.android.material.textfield.TextInputEditText;
 
 import org.libreoffice.androidapp.AboutDialogFragment;
 import org.libreoffice.androidapp.R;
@@ -151,6 +154,13 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
 
     /** Recent files list vs. grid switch. */
     private ImageView mRecentFilesListOrGrid;
+    private TextView mSectionHeaderTextView;
+
+    /** YuukinOffice Home Hub state (Pinned Favorites, Type Filter Chips, Instant Search). */
+    public static final String PINNED_DOCUMENTS_KEY = "PINNED_DOCUMENTS";
+    private int activeChipFilterType = FileUtilities.ALL;
+    private String activeSearchQuery = "";
+    private boolean showingFavoritesTab = false;
 
     /** Request code to evaluate that we are returning from the LOActivity. */
     private static final int LO_ACTIVITY_REQUEST_CODE = 42;
@@ -207,7 +217,48 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         return joinedStrings.split("\n", 0);
     }
 
-    /** Update the recent files list. */
+    private String[] getPinnedDocuments() {
+        String joinedStrings = prefs.getString(PINNED_DOCUMENTS_KEY, "");
+        if (joinedStrings.isEmpty())
+            return new String[]{};
+        return joinedStrings.split("\n", 0);
+    }
+
+    public boolean isPinned(Uri uri) {
+        if (uri == null)
+            return false;
+        String target = uri.toString();
+        for (String pinned : getPinnedDocuments()) {
+            if (target.equals(pinned))
+                return true;
+        }
+        return false;
+    }
+
+    private void togglePin(Uri uri) {
+        if (uri == null)
+            return;
+        String target = uri.toString();
+        String[] currentPinned = getPinnedDocuments();
+        StringBuilder updated = new StringBuilder();
+        boolean removed = false;
+        for (String entry : currentPinned) {
+            if (entry.isEmpty())
+                continue;
+            if (target.equals(entry)) {
+                removed = true;
+            } else {
+                updated.append(entry).append("\n");
+            }
+        }
+        if (!removed) {
+            updated.insert(0, target + "\n");
+        }
+        prefs.edit().putString(PINNED_DOCUMENTS_KEY, updated.toString()).apply();
+        updateRecentFiles();
+    }
+
+    /** Update the recent or pinned files list with active search and type filters. */
     public void updateRecentFiles() {
         // update also the icon switching between list and grid
         if (isViewModeList())
@@ -215,20 +266,25 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         else
             mRecentFilesListOrGrid.setImageResource(R.drawable.ic_list_black_24dp);
 
-        String[] recentFileStrings = getRecentDocuments();
+        if (mSectionHeaderTextView != null) {
+            mSectionHeaderTextView.setText(showingFavoritesTab ? R.string.tab_favorites : R.string.tab_recent);
+        }
 
-        final ArrayList<Uri> recentUris = new ArrayList<Uri>();
-        for (String recentFileString : recentFileStrings) {
+        String[] sourceStrings = showingFavoritesTab ? getPinnedDocuments() : getRecentDocuments();
+
+        final ArrayList<Uri> sourceUris = new ArrayList<Uri>();
+        for (String uriString : sourceStrings) {
+            if (uriString == null || uriString.isEmpty())
+                continue;
             try {
-                recentUris.add(Uri.parse(recentFileString));
+                sourceUris.add(Uri.parse(uriString));
             } catch (RuntimeException e) {
                 e.printStackTrace();
             }
         }
-        // TODO FileUtilities.sortFiles(filePaths, sortMode);
 
         recentRecyclerView.setLayoutManager(isViewModeList() ? new LinearLayoutManager(this) : new GridLayoutManager(this, 2));
-        recentRecyclerView.setAdapter(new RecentFilesAdapter(this, recentUris));
+        recentRecyclerView.setAdapter(new RecentFilesAdapter(this, sourceUris, activeChipFilterType, activeSearchQuery, showingFavoritesTab));
     }
 
     /** access shared preferences from the activity instance */
@@ -386,6 +442,63 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
 
         recentRecyclerView = findViewById(R.id.list_recent);
         noRecentItemsTextView = findViewById(R.id.no_recent_items_msg);
+        mSectionHeaderTextView = findViewById(R.id.header_recents);
+
+        // Instant search input
+        TextInputEditText searchInput = findViewById(R.id.search_documents_input);
+        if (searchInput != null) {
+            searchInput.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    activeSearchQuery = s == null ? "" : s.toString();
+                    updateRecentFiles();
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {}
+            });
+        }
+
+        // Material 3 Filter Chips (Semua, Word, Excel, PPT, PDF)
+        ChipGroup chipGroup = findViewById(R.id.chip_group_filter);
+        if (chipGroup != null) {
+            chipGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
+                int checkedId = checkedIds.isEmpty() ? R.id.chip_filter_all : checkedIds.get(0);
+                if (checkedId == R.id.chip_filter_word) {
+                    activeChipFilterType = FileUtilities.DOC;
+                } else if (checkedId == R.id.chip_filter_excel) {
+                    activeChipFilterType = FileUtilities.CALC;
+                } else if (checkedId == R.id.chip_filter_ppt) {
+                    activeChipFilterType = FileUtilities.IMPRESS;
+                } else if (checkedId == R.id.chip_filter_pdf) {
+                    activeChipFilterType = FileUtilities.PDF;
+                } else {
+                    activeChipFilterType = FileUtilities.ALL;
+                }
+                updateRecentFiles();
+            });
+        }
+
+        // Material 3 Tabs (Terakhir Dibuka / Favorit)
+        TabLayout tabLayout = findViewById(R.id.home_tab_layout);
+        if (tabLayout != null) {
+            tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+                @Override
+                public void onTabSelected(TabLayout.Tab tab) {
+                    showingFavoritesTab = (tab.getPosition() == 1);
+                    updateRecentFiles();
+                }
+
+                @Override
+                public void onTabUnselected(TabLayout.Tab tab) {}
+
+                @Override
+                public void onTabReselected(TabLayout.Tab tab) {}
+            });
+        }
 
         // Icon to switch showing the recent files as list vs. as grid
         mRecentFilesListOrGrid = (ImageView) findViewById(R.id.recent_list_or_grid);
@@ -549,6 +662,11 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
             return true;
         }
 
+        if (i == R.id.context_menu_toggle_pin) {
+            togglePin(currentlySelectedFile);
+            return true;
+        }
+
         if (i == R.id.context_menu_share) {
             share(currentlySelectedFile);
             return true;
@@ -598,12 +716,36 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         return i;
     }
 
-    /** Start editing of the given Uri. */
+    private boolean isPdfUri(Uri uri) {
+        if (uri == null)
+            return false;
+        try {
+            String mimeType = getContentResolver().getType(uri);
+            if ("application/pdf".equalsIgnoreCase(mimeType))
+                return true;
+        } catch (Exception ignored) {
+        }
+        String displayName = RecentFilesAdapter.getUriFilename(this, uri);
+        if (displayName != null && FileUtilities.isPdf(displayName))
+            return true;
+        String path = uri.getPath();
+        return path != null && FileUtilities.isPdf(path);
+    }
+
+    /** Start viewing/editing of the given Uri. PDFs route to FastPdfViewerActivity by default. */
     public void open(final Uri uri) {
         if (uri == null)
             return;
 
         addDocumentToRecents(uri);
+
+        if (isPdfUri(uri)) {
+            Intent pdfIntent = new Intent(Intent.ACTION_VIEW, uri);
+            pdfIntent.setClass(this, FastPdfViewerActivity.class);
+            pdfIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            startActivity(pdfIntent);
+            return;
+        }
 
         Intent i = getIntentToEdit(uri);
         startActivityForResult(i, LO_ACTIVITY_REQUEST_CODE);

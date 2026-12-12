@@ -129,4 +129,19 @@
     <string name="theme_system_default">System default</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
+    <!-- YuukinOffice Home Hub & Fast PDF Viewer -->
+    <string name="search_documents_hint">Cari dokumen…</string>
+    <string name="chip_filter_all">Semua</string>
+    <string name="chip_filter_word">Word</string>
+    <string name="chip_filter_excel">Excel</string>
+    <string name="chip_filter_ppt">PPT</string>
+    <string name="chip_filter_pdf">PDF</string>
+    <string name="tab_recent">Terakhir Dibuka</string>
+    <string name="tab_favorites">Favorit</string>
+    <string name="toggle_pin_favorite">Sematkan / Hapus Favorit</string>
+    <string name="no_pinned_items">Belum ada dokumen favorit. Tekan menu titik tiga pada dokumen untuk menyematkan.</string>
+    <string name="no_matching_items">Tidak ada dokumen yang cocok dengan pencarian atau filter.</string>
+    <string name="fast_pdf_edit_action">Edit PDF</string>
+    <string name="fast_pdf_page_indicator">Hal %1$d / %2$d</string>
+    <string name="fast_pdf_open_error">Gagal membuka file PDF.</string>
 </resources>

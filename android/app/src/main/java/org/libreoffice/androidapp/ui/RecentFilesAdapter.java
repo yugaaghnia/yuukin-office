@@ -34,9 +34,19 @@ class RecentFilesAdapter extends RecyclerView.Adapter<RecentFilesAdapter.ViewHol
 
     private LibreOfficeUIActivity mActivity;
     private ArrayList<RecentFile> recentFiles;
+    private int mFilterType = FileUtilities.ALL;
+    private String mSearchQuery = "";
+    private boolean mShowingFavorites = false;
 
     RecentFilesAdapter(LibreOfficeUIActivity activity, List<Uri> recentUris) {
+        this(activity, recentUris, FileUtilities.ALL, "", false);
+    }
+
+    RecentFilesAdapter(LibreOfficeUIActivity activity, List<Uri> recentUris, int filterType, String searchQuery, boolean showingFavorites) {
         this.mActivity = activity;
+        this.mFilterType = filterType;
+        this.mSearchQuery = searchQuery == null ? "" : searchQuery.trim().toLowerCase(java.util.Locale.ROOT);
+        this.mShowingFavorites = showingFavorites;
         initRecentFiles(recentUris);
     }
 
@@ -46,7 +56,7 @@ class RecentFilesAdapter extends RecyclerView.Adapter<RecentFilesAdapter.ViewHol
         return new ViewHolder(item);
     }
 
-    /** Validate uris in case of removed/renamed documents and return RecentFile ArrayList from the valid uris */
+    /** Validate uris in case of removed/renamed documents and apply active filter/search */
     public void initRecentFiles(List<Uri> recentUris) {
         this.recentFiles = new ArrayList<>();
         boolean invalidUriFound = false;
@@ -54,14 +64,18 @@ class RecentFilesAdapter extends RecyclerView.Adapter<RecentFilesAdapter.ViewHol
         for (Uri u: recentUris) {
             String filename = getUriFilename(mActivity, u);
             if (null != filename) {
-                long length = getUriFileLength(mActivity, u);
-                recentFiles.add(new RecentFile(u, filename, length));
                 joined = joined.concat(u.toString()+"\n");
+                boolean matchesType = (mFilterType == FileUtilities.ALL) || (FileUtilities.getType(filename) == mFilterType);
+                boolean matchesQuery = mSearchQuery.isEmpty() || filename.toLowerCase(java.util.Locale.ROOT).contains(mSearchQuery);
+                if (matchesType && matchesQuery) {
+                    long length = getUriFileLength(mActivity, u);
+                    recentFiles.add(new RecentFile(u, filename, length));
+                }
             }
             else
                 invalidUriFound = true;
         }
-        if (invalidUriFound) {
+        if (invalidUriFound && !mShowingFavorites) {
             mActivity.getPrefs().edit().putString(mActivity.RECENT_DOCUMENTS_KEY, joined).apply();
         }
     }
@@ -137,7 +151,8 @@ class RecentFilesAdapter extends RecyclerView.Adapter<RecentFilesAdapter.ViewHol
         // TODO Date not available now
         //Date date = null;
 
-        holder.filenameView.setText(filename);
+        String displayTitle = mActivity.isPinned(file.uri) ? ("\u2605 " + filename) : filename;
+        holder.filenameView.setText(displayTitle);
 
         int compoundDrawableInt = 0;
 
@@ -191,6 +206,13 @@ class RecentFilesAdapter extends RecyclerView.Adapter<RecentFilesAdapter.ViewHol
     @Override
     public int getItemCount() {
         if (recentFiles.size() == 0) {
+            if (!mSearchQuery.isEmpty() || mFilterType != FileUtilities.ALL) {
+                mActivity.noRecentItemsTextView.setText(R.string.no_matching_items);
+            } else if (mShowingFavorites) {
+                mActivity.noRecentItemsTextView.setText(R.string.no_pinned_items);
+            } else {
+                mActivity.noRecentItemsTextView.setText(R.string.no_recent_items);
+            }
             mActivity.noRecentItemsTextView.setVisibility(View.VISIBLE);
         } else {
             mActivity.noRecentItemsTextView.setVisibility(View.GONE);

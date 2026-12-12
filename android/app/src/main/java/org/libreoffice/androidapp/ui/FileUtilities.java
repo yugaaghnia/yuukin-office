@@ -140,10 +140,14 @@ public class FileUtilities {
     }
 
     private static int lookupExtension(String filename) {
-        String extn = getExtension(filename);
+        String extn = getExtension(filename).toLowerCase(java.util.Locale.ROOT);
         if (!mExtnMap.containsKey(extn))
             return UNKNOWN;
         return mExtnMap.get(extn);
+    }
+
+    public static boolean isPdf(String filename) {
+        return lookupExtension(filename) == PDF;
     }
 
     static int getType(String filename) {

@@ -40,7 +40,12 @@
 
     <color name="toolbar_background">#ffffff</color>
 
-    <color name="drawer_header_background">#5C2983</color>
+    <color name="drawer_header_background">#0F172A</color>
+
+    <!-- YuukinOffice Material 3 palette -->
+    <color name="yuukin_primary">#4F46E5</color>
+    <color name="yuukin_secondary">#0EA5E9</color>
+    <color name="yuukin_on_primary">#FFFFFF</color>
 
 </resources>
 
