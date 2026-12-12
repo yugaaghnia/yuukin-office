@@ -244,6 +244,11 @@ jobs:
 
       - name: Package Engine Cache Archive (engine-arm64-cache.tar.zst)
         run: |
+          if [ ! -f "engine/android/default-document/example.odt" ] && [ -f "android/templates/untitled.odt" ]; then
+            mkdir -p engine/android/default-document
+            cp android/templates/untitled.odt engine/android/default-document/example.odt
+          fi
+
           STAGE_LIST=(
             "engine/config_host.mk"
             "engine/android/jniLibs/arm64-v8a"
@@ -264,12 +269,18 @@ jobs:
           )
 
           echo "=== Verifying required engine outputs ==="
+          MISSING=0
           for item in "${STAGE_LIST[@]}"; do
             if [ ! -e "${item}" ]; then
               echo "::error::Missing required build output: ${item}"
-              exit 1
+              MISSING=1
             fi
           done
+          if [ "${MISSING}" -ne 0 ]; then
+            echo "=== Contents of engine/workdir/LinkTarget/StaticLibrary (matching poco/zstd/png/expat) ==="
+            ls -la engine/workdir/LinkTarget/StaticLibrary/ | grep -iE 'poco|zstd|png|expat' || true
+            exit 1
+          fi
 
           tar \
             --use-compress-program="zstd -T0 -9" \
