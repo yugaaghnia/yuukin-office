@@ -186,7 +186,7 @@ jobs:
         working-directory: engine
         run: |
           set +e
-          timeout --signal=TERM 280m make -j"$(nproc)" build-nocheck
+          timeout --signal=TERM 280m make -j"$(nproc)"
           BUILD_EXIT=$?
           set -e
 
