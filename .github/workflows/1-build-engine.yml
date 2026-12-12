@@ -1,0 +1,294 @@
+name: "Stage 1: Build Native Engine (arm64-v8a)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      clean_ccache:
+        description: "Ignore existing ccache and start fresh"
+        type: boolean
+        default: false
+      release_tag:
+        description: "GitHub Release tag for the engine cache archive"
+        type: string
+        default: "engine-cache-v1"
+
+permissions:
+  contents: write
+
+env:
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+  ANDROID_HOME: /usr/local/lib/android/sdk
+  ANDROID_NDK_VERSION: "29.0.14206865"
+  ANDROID_BUILD_TOOLS_VERSION: "37.0.0"
+  ANDROID_COMPILE_SDK: "37"
+  CCACHE_DIR: /home/runner/work/yuukin-office/ccache
+  CCACHE_MAXSIZE: "10G"
+  CCACHE_COMPRESS: "1"
+  CCACHE_SLOPPINESS: "time_macros"
+
+jobs:
+  build-engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+
+    steps:
+      - name: Reclaim Runner Disk Space (>50 GB free)
+        run: |
+          echo "=== Disk usage BEFORE cleanup ==="
+          df -h
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/lib/android/sdk/ndk \
+            /usr/local/lib/android/sdk/ndk-bundle \
+            /usr/local/lib/android/sdk/system-images \
+            /usr/local/lib/android/sdk/emulator \
+            /usr/local/share/chromium \
+            /usr/local/share/phantomjs \
+            /usr/share/swift \
+            /usr/local/lib/node_modules
+          docker system prune -af --volumes || true
+          sudo apt-get clean
+          echo "=== Disk usage AFTER cleanup ==="
+          df -h
+
+      - name: Full Repository Checkout (including engine/)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Install Linux Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ant \
+            autoconf \
+            automake \
+            bison \
+            build-essential \
+            ca-certificates \
+            ccache \
+            curl \
+            flex \
+            gawk \
+            gettext \
+            git \
+            gperf \
+            libarchive-zip-perl \
+            libcups2-dev \
+            libffi-dev \
+            libfontconfig1-dev \
+            libfreetype6-dev \
+            libkrb5-dev \
+            libssl-dev \
+            libxml2-dev \
+            libxslt1-dev \
+            m4 \
+            make \
+            nasm \
+            patch \
+            pkg-config \
+            python3 \
+            python3-dev \
+            python3-lxml \
+            python3-polib \
+            python3-setuptools \
+            tar \
+            unzip \
+            uuid-dev \
+            wget \
+            xsltproc \
+            zip \
+            zlib1g-dev \
+            zstd
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Android SDK Platforms & NDK ${{ env.ANDROID_NDK_VERSION }}
+        run: |
+          SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "${SDKMANAGER}" --licenses >/dev/null || true
+          "${SDKMANAGER}" --install \
+            "platform-tools" \
+            "platforms;android-${ANDROID_COMPILE_SDK}" \
+            "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" \
+            "ndk;${ANDROID_NDK_VERSION}"
+          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}" >> "${GITHUB_ENV}"
+          ls -la "${ANDROID_SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}"
+
+      - name: Restore ccache
+        if: ${{ !inputs.clean_ccache }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-engine-arm64-${{ github.run_id }}
+          restore-keys: |
+            ccache-engine-arm64-
+
+      - name: Restore Engine External Tarballs Cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/engine/external/tarballs
+          key: engine-ext-tarballs-v1-${{ hashFiles('engine/download.lst') }}
+          restore-keys: |
+            engine-ext-tarballs-v1-
+
+      - name: Configure Native Engine (arm64-v8a, stripped release)
+        working-directory: engine
+        run: |
+          mkdir -p "${CCACHE_DIR}"
+          ccache -z
+          ccache -s
+
+          cat <<EOF > autogen.input
+          --with-distro=CPAndroidAarch64
+          --with-android-sdk=${ANDROID_SDK_ROOT}
+          --with-android-ndk=${ANDROID_NDK_HOME}
+          --with-lang=
+          --disable-debug
+          --disable-dbgutil
+          --disable-symbols
+          --disable-lto
+          --disable-dependency-tracking
+          --disable-online-update
+          --disable-breakpad
+          --disable-crashdump
+          --without-junit
+          --without-doxygen
+          --without-help
+          --without-myspell-dicts
+          --enable-release-build
+          --with-parallelism=$(nproc)
+          EOF
+
+          cat autogen.input
+          ./autogen.sh
+
+      - name: Compile Native Engine (with 280m graceful timeout for cache survival)
+        id: compile
+        working-directory: engine
+        run: |
+          set +e
+          timeout --signal=TERM 280m make -j"$(nproc)" build-nocheck
+          BUILD_EXIT=$?
+          set -e
+
+          echo "=== ccache stats after make ==="
+          ccache -s
+          echo "=== Disk usage after make ==="
+          df -h
+
+          if [ "${BUILD_EXIT}" -eq 124 ]; then
+            echo "timed_out=true" >> "${GITHUB_OUTPUT}"
+            echo "::warning::Build hit the 280-minute safety timeout. ccache will be saved so the next run finishes quickly."
+            exit 0
+          elif [ "${BUILD_EXIT}" -ne 0 ]; then
+            echo "timed_out=false" >> "${GITHUB_OUTPUT}"
+            exit "${BUILD_EXIT}"
+          fi
+
+          echo "timed_out=false" >> "${GITHUB_OUTPUT}"
+
+      - name: Save ccache (always)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-engine-arm64-${{ github.run_id }}
+
+      - name: Save Engine External Tarballs Cache (always)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/engine/external/tarballs
+          key: engine-ext-tarballs-v1-${{ hashFiles('engine/download.lst') }}
+
+      - name: Fail Job After Saving Cache if Safety Timeout Hit
+        if: steps.compile.outputs.timed_out == 'true'
+        run: |
+          echo "Safety timeout reached after saving ccache. Re-run this workflow to resume and complete the build."
+          exit 1
+
+      - name: Strip Native Shared Libraries with llvm-strip
+        run: |
+          LLVM_STRIP="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          echo "Using llvm-strip: ${LLVM_STRIP}"
+
+          echo "=== Sizes BEFORE strip ==="
+          ls -lh engine/android/jniLibs/arm64-v8a/*.so
+          ls -lh engine/instdir/program/*.so || true
+
+          "${LLVM_STRIP}" --strip-unneeded engine/android/jniLibs/arm64-v8a/*.so
+          find engine/instdir/program -maxdepth 1 -name '*.so' -exec "${LLVM_STRIP}" --strip-unneeded {} +
+
+          echo "=== Sizes AFTER strip ==="
+          ls -lh engine/android/jniLibs/arm64-v8a/*.so
+          ls -lh engine/instdir/program/*.so || true
+
+      - name: Package Engine Cache Archive (engine-arm64-cache.tar.zst)
+        run: |
+          STAGE_LIST=(
+            "engine/config_host.mk"
+            "engine/android/jniLibs/arm64-v8a"
+            "engine/android/default-document/example.odt"
+            "engine/instdir"
+            "engine/include"
+            "engine/workdir/UnpackedTarball/poco/include"
+            "engine/workdir/UnpackedTarball/zstd/lib"
+            "engine/workdir/UnpackedTarball/libpng"
+            "engine/workdir/LinkTarget/StaticLibrary/liblibpng.a"
+            "engine/workdir/LinkTarget/StaticLibrary/libPocoNet.a"
+            "engine/workdir/LinkTarget/StaticLibrary/libPocoUtil.a"
+            "engine/workdir/LinkTarget/StaticLibrary/libPocoXML.a"
+            "engine/workdir/LinkTarget/StaticLibrary/libPocoJSON.a"
+            "engine/workdir/LinkTarget/StaticLibrary/libPocoFoundation.a"
+            "engine/workdir/LinkTarget/StaticLibrary/libexpat.a"
+            "engine/workdir/LinkTarget/StaticLibrary/libzstd.a"
+          )
+
+          echo "=== Verifying required engine outputs ==="
+          for item in "${STAGE_LIST[@]}"; do
+            if [ ! -e "${item}" ]; then
+              echo "::error::Missing required build output: ${item}"
+              exit 1
+            fi
+          done
+
+          tar \
+            --use-compress-program="zstd -T0 -9" \
+            -cf engine-arm64-cache.tar.zst \
+            "${STAGE_LIST[@]}"
+
+          ls -lh engine-arm64-cache.tar.zst
+          sha256sum engine-arm64-cache.tar.zst | tee engine-arm64-cache.tar.zst.sha256
+
+      - name: Publish Engine Cache to GitHub Release (${{ inputs.release_tag }})
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          NOTES="Prebuilt YuukinOffice native LibreOffice/Collabora engine for Android arm64-v8a (stripped, release mode).
+          Commit: ${GITHUB_SHA}
+          NDK: ${ANDROID_NDK_VERSION}
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" \
+              engine-arm64-cache.tar.zst \
+              engine-arm64-cache.tar.zst.sha256 \
+              --clobber
+            gh release edit "${RELEASE_TAG}" --notes "${NOTES}"
+          else
+            gh release create "${RELEASE_TAG}" \
+              engine-arm64-cache.tar.zst \
+              engine-arm64-cache.tar.zst.sha256 \
+              --title "Engine Cache (${RELEASE_TAG} - arm64-v8a)" \
+              --notes "${NOTES}"
+          fi
