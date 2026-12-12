@@ -274,12 +274,6 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
                     return true;
                 }
 
-                if (i == R.id.action_about) {
-                    AboutDialogFragment aboutDialogFragment = new AboutDialogFragment();
-                    aboutDialogFragment.show(getSupportFragmentManager(), "AboutDialogFragment");
-                    return true;
-                }
-
                 return false;
             }
         });
